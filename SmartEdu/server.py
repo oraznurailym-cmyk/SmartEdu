@@ -697,6 +697,11 @@ class Handler(BaseHTTPRequestHandler):
         c.commit()
         self.send(200,{'ok':True})
 
+class SmartEduServer(ThreadingHTTPServer):
+    # Әдепкі кезек (5) 50+ қосылымда толып қалады
+    request_queue_size=128
+    daemon_threads=True
+
 def launch_local_model():
     if os.environ.get('SMARTEDU_MODEL_URL'):
         return
@@ -742,7 +747,7 @@ if __name__=='__main__':
     if '--open-database' in sys.argv:open_database_viewer()
     port=int(os.environ.get('SMARTEDU_PORT','8764'))
     url=f'http://127.0.0.1:{port}/'
-    try: server=ThreadingHTTPServer(('127.0.0.1',port),Handler)
+    try: server=SmartEduServer(('127.0.0.1',port),Handler)
     except OSError:
         try:
             if 'role' in json.load(urllib.request.urlopen(url+'api/status',timeout=2)):
