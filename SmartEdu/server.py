@@ -1,5 +1,6 @@
 """SmartEdu local course workspace."""
 import conference
+import user_profile
 import base64
 import hashlib
 import hmac
@@ -130,6 +131,7 @@ def init():
         c.execute('CREATE INDEX IF NOT EXISTS work_student ON work(account_id,task)')
         c.execute('CREATE INDEX IF NOT EXISTS tasks_owner ON tasks(owner_id,id)')
         conference.install(c)
+        user_profile.install(c)
         meeting_columns={row['name'] for row in c.execute('PRAGMA table_info(meetings)')}
         if 'owner_id' not in meeting_columns:
             c.execute('ALTER TABLE meetings ADD COLUMN owner_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL')
@@ -506,6 +508,9 @@ def analyze(c,task,answer):
         common=len(words & terms(' '.join(r['text'] for r in refs)))
         return [min(8,common), min(7,3*int(bool(re.search('мысал|мысалы|мысалға|мысал ретінде|мысал:|мысалға|http|127.0',answer.lower())))+len(words)//10),min(8,len(words)//3)],'Үлгілік есеп. Термин сәйкестігі, мысал белгілері және жауап көлемі бойынша есептелді. Оқытушы мазмұнын тексереді.'
 
+user_profile.configure(db=db,valid_email=valid_email,signup_email_error=signup_email_error,
+                       password_hash=password_hash,password_matches=password_matches)
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
     def send(self,status,obj,kind='application/json; charset=utf-8',cookie=None,extra=None):
@@ -582,7 +587,7 @@ class Handler(BaseHTTPRequestHandler):
                 x=c.execute('SELECT body,mime FROM files WHERE id=?',(path[6:],)).fetchone()
                 if x:return self.send(200,x['body'],x['mime'])
         if path=='/':path='/index.html'
-        if re.fullmatch(r'/(index\.html|app\.js|video-ui\.js|i18n\.js|style\.css|assets/cover[1-4]\.png|materials/(labs|lectures)\.pdf)',path):
+        if re.fullmatch(r'/(index\.html|app\.js|video-ui\.js|i18n\.js|profile\.js|style\.css|assets/cover[1-4]\.png|materials/(labs|lectures)\.pdf)',path):
             f=WEB/path[1:]
             if f.exists():return self.send(200,f.read_bytes(),mimetypes.guess_type(f.name)[0] or 'application/octet-stream')
         self.send(404,{})
@@ -602,6 +607,7 @@ class Handler(BaseHTTPRequestHandler):
                 if error:return self.send(400,{'error':error})
                 role=b.get('role');name=b.get('name');password=b.get('password')
                 if role not in ('teacher','student'):return self.send(400,{'error':'Рөлді таңдаңыз.'})
+                if 'password2' in b and b.get('password2')!=password:return self.send(400,{'error':'Құпиясөздер сәйкес келмейді.'})
                 if role=='teacher':return self.send(403,{'error':'Оқытушы тіркелгісі алдын ала дайындалған. Кіру бетінде «Оқытушы» рөлін таңдаңыз.'})
                 try:name=short(name,80)
                 except ValueError:return self.send(400,{'error':'Атыңызды енгізіңіз (80 таңбаға дейін).'})
@@ -633,6 +639,7 @@ class Handler(BaseHTTPRequestHandler):
                 with db() as c:c.execute('INSERT INTO sessions(token_hash,account_id,expires) VALUES(?,?,?)',
                                           (hashlib.sha256(token.encode()).hexdigest(),account['id'],expires))
                 return self.send(200,{},cookie=f'edu={token}; Path=/; Max-Age={SESSION_SECONDS}; HttpOnly; SameSite=Strict')
+            if path in user_profile.PUBLIC:return user_profile.public_post(self,path,b)
             self.user=self.account();role=self.user['role'] if self.user else ''
             if path=='/api/logout':
                 if self.token():
@@ -646,6 +653,7 @@ class Handler(BaseHTTPRequestHandler):
         except VideoProviderError as e:self.send(502,{'error':str(e)})
         except Exception:self.send(500,{'error':'Амал орындалмады. Қайта көріңіз.'})
     def action(self,path,b,c,role):
+        if path in user_profile.PRIVATE:return user_profile.post(self,path,b,c,self.user)
         if path.startswith('/api/meeting/'):
             conference.activity(c,path.rsplit('/',1)[1],b,role,ai,self.user['id'])
         elif path=='/api/upload':

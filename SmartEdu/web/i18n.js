@@ -136,6 +136,8 @@
   ];
   const norm = s => s.replace(/\s+/g, ' ').trim();
   const dict = new Map(Object.entries(RU).map(([k, v]) => [norm(k), v]));
+  // lets add-on modules (profile.js) register their own phrases
+  window.i18nAdd = (obj, rules = []) => { for (const [k, v] of Object.entries(obj)) dict.set(norm(k), v); RULES.push(...rules); };
   const one = seg => { const k = norm(seg); if (dict.has(k)) return dict.get(k); for (const [re, to] of RULES) if (re.test(k)) return k.replace(re, to); return null; };
   function translate(text) {
     const key = norm(text);
