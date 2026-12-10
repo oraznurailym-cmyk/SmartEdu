@@ -25,6 +25,20 @@ from urllib.parse import quote, urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 
+# A log line must never break a request: the desktop .exe may have no console, or one
+# whose code page cannot show Kazakh letters.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(errors='backslashreplace')
+    except Exception:
+        pass
+
+def log(message):
+    try:
+        print(message, flush=True)
+    except Exception:
+        pass
+
 def load_local_env():
     env_file=ROOT/'.env'
     if not env_file.is_file():return
@@ -618,7 +632,7 @@ class Handler(BaseHTTPRequestHandler):
                         cur=c.execute('INSERT INTO accounts(email,password_hash,name,role) VALUES(?,?,?,?)',
                                        (email,password_hash(password),name,role))
                         account_id=cur.lastrowid
-                    print(f'Жаңа пайдаланушы деректер қорына қосылды: #{account_id} {email} → {DATA/"course.sqlite"}',flush=True)
+                    log(f'Жаңа пайдаланушы деректер қорына қосылды: #{account_id} {email} → {DATA/"course.sqlite"}')
                 except sqlite3.IntegrityError:
                     return self.send(409,{'error':'Бұл Email бұрын тіркелген.'})
                 token=secrets.token_urlsafe(48);expires=int(time.time())+SESSION_SECONDS

@@ -79,6 +79,22 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(self.signup(password2='Student2026x')[0], 201)
         self.assertEqual(self.signup('old-client', 'old.client@gmail.com')[0], 201)  # clients without password2 still work
 
+    def test_registration_survives_broken_console(self):
+        """The windowed .exe may have a console that cannot print; signup must still finish."""
+        class Broken:
+            encoding = 'cp1251'
+            def write(self, text): raise UnicodeEncodeError('cp1251', text, 0, 1, 'no Kazakh letters')
+            def flush(self): raise OSError(22, 'Invalid argument')
+        import sys as _sys
+        saved = _sys.stdout; _sys.stdout = Broken()
+        try:
+            self.assertEqual(self.signup(password2='Student2026x')[0], 201)
+            self.assertEqual(self.call('s', '/api/state')[0], 200)
+            self.mail_on(); os.environ.pop('SMTP_HOST')
+            self.assertEqual(self.call('anon', '/api/password/forgot', {'email': 'nurailym@gmail.com'})[0], 200)
+        finally:
+            _sys.stdout = saved
+
     # ---------- profile ----------
     def test_profile_load_edit_and_validation(self):
         self.signup()

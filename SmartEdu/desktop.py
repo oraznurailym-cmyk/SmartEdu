@@ -79,7 +79,22 @@ def show_error(text):
         print(text, file=sys.stderr)
 
 
+def attach_log():
+    """The windowed .exe has no console: send print() output (e.g. password reset codes
+    when e-mail is not configured) to %LOCALAPPDATA%\\SmartEdu\\smartedu.log."""
+    if not getattr(sys, 'frozen', False) and sys.stdout is not None:
+        return
+    folder = Path(os.environ.get('SMARTEDU_DATA') or Path(os.environ.get('LOCALAPPDATA', app_dir())) / 'SmartEdu')
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        stream = open(folder / 'smartedu.log', 'a', encoding='utf-8', buffering=1)
+        sys.stdout = sys.stderr = stream
+    except OSError:
+        pass
+
+
 def main():
+    attach_log()
     load_env_next_to_app()
     try:
         url, httpd = start_server()

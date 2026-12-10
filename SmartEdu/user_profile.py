@@ -106,7 +106,10 @@ def public_post(handler, path, b):
                     c.execute('DELETE FROM password_resets WHERE account_id=?', (account['id'],)); c.commit()
                     raise
                 return handler.send(200, {**generic, 'delivery': 'email'})
-            print(f'[SmartEdu] Пошта бапталмаған. {account["email"]} үшін қалпына келтіру коды: {code}', flush=True)
+            try:
+                print(f'[SmartEdu] Пошта бапталмаған. {account["email"]} үшін қалпына келтіру коды: {code}', flush=True)
+            except Exception:
+                pass
             return handler.send(200, {**generic, 'delivery': 'console',
                                       'message': 'Пошта әлі бапталмаған, сондықтан код SmartEdu сервер терезесінде көрсетілді.'})
         # /api/password/reset
