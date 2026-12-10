@@ -11,3 +11,6 @@ SmartEdu/.env
 SmartEdu/model/*
 !SmartEdu/model/*.cmd
 !SmartEdu/model/README.md
+build/
+dist/
+*.spec
