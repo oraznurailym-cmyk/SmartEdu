@@ -147,6 +147,40 @@ def valid_email(value):
             and len(value.split('@',1)[0])<=64
             and all(len(label)<=63 for label in value.rsplit('@',1)[1].split('.')))
 
+SIGNUP_EMAIL_RE = re.compile(r"[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}")
+EMAIL_TYPOS = {
+    'gmial.com':'gmail.com','gmai.com':'gmail.com','gmal.com':'gmail.com','gamil.com':'gmail.com','gnail.com':'gmail.com',
+    'gmail.co':'gmail.com','gmail.cm':'gmail.com','gmail.om':'gmail.com','gmail.ru':'gmail.com','gmailcom':'gmail.com',
+    'mail.r':'mail.ru','mail.ry':'mail.ru','mai.ru':'mail.ru','mial.ru':'mail.ru','inbox.r':'inbox.ru','list.r':'list.ru',
+    'yandex.r':'yandex.ru','yandeks.ru':'yandex.ru','yandex.kzz':'yandex.kz','yahoo.co':'yahoo.com',
+    'hotmail.co':'hotmail.com','hotmial.com':'hotmail.com','outlook.co':'outlook.com','outlok.com':'outlook.com','icloud.co':'icloud.com',
+}
+
+def email_suggestion(email):
+    """Return a corrected address for a common domain typo, or ''."""
+    if '@' not in email:return ''
+    local,domain=email.rsplit('@',1)
+    fixed=EMAIL_TYPOS.get(domain)
+    if not fixed:
+        for bad in ('.con','.cmo','.comm','.cpm','.vom','.xom','.ocm'):
+            if domain.endswith(bad):fixed=domain[:-len(bad)]+'.com';break
+    return local+'@'+fixed if fixed else ''
+
+def signup_email_error(email):
+    """Stricter check for new accounts: name@domain.tld in Latin letters."""
+    if not email:return 'Email енгізіңіз.'
+    if re.search('[^\x00-\x7f]',email):return 'Email-ді латын әріптерімен жазыңыз.'
+    if ' ' in email:return 'Email ішінде бос орын болмауы керек.'
+    if email.count('@')!=1:return 'Email-де @ белгісі бір рет болуы керек. Мысалы: name@gmail.com'
+    local,domain=email.split('@')
+    if not local:return '@ белгісіне дейін атыңызды жазыңыз. Мысалы: name@gmail.com'
+    if '.' not in domain:return 'Email-дің @ белгісінен кейінгі бөлігі толық емес. Мысалы: name@gmail.com'
+    if '..' in email:return 'Email-де қатар тұрған екі нүкте болмауы керек.'
+    hint=email_suggestion(email)
+    if hint:return f'Мүмкін, {hint} деп жазғыңыз келді ме?'
+    if not SIGNUP_EMAIL_RE.fullmatch(email) or not valid_email(email):return 'Email дұрыс емес. Мысалы: name@gmail.com'
+    return ''
+
 def password_hash(value, salt=None):
     salt=salt or secrets.token_bytes(16)
     digest=hashlib.pbkdf2_hmac('sha256',value.encode('utf-8'),salt,310_000)
@@ -564,7 +598,8 @@ class Handler(BaseHTTPRequestHandler):
                 email=b.get('email','')
                 if not isinstance(email,str):return self.send(400,{'error':'Email өрісін тексеріңіз.'})
                 email=email.strip().lower()
-                if not valid_email(email):return self.send(400,{'error':'Email дұрыс емес. Мысалы: raika-lls@mail.com'})
+                error=signup_email_error(email)
+                if error:return self.send(400,{'error':error})
                 role=b.get('role');name=b.get('name');password=b.get('password')
                 if role not in ('teacher','student'):return self.send(400,{'error':'Рөлді таңдаңыз.'})
                 if role=='teacher':return self.send(403,{'error':'Оқытушы тіркелгісі алдын ала дайындалған. Кіру бетінде «Оқытушы» рөлін таңдаңыз.'})
@@ -577,6 +612,7 @@ class Handler(BaseHTTPRequestHandler):
                         cur=c.execute('INSERT INTO accounts(email,password_hash,name,role) VALUES(?,?,?,?)',
                                        (email,password_hash(password),name,role))
                         account_id=cur.lastrowid
+                    print(f'Жаңа пайдаланушы деректер қорына қосылды: #{account_id} {email} → {DATA/"course.sqlite"}',flush=True)
                 except sqlite3.IntegrityError:
                     return self.send(409,{'error':'Бұл Email бұрын тіркелген.'})
                 token=secrets.token_urlsafe(48);expires=int(time.time())+SESSION_SECONDS

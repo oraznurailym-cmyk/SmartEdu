@@ -216,6 +216,18 @@ class SmartEduSmokeTests(unittest.TestCase):
             self.assertEqual(participants[0]['response'],'A browser sends a request.')
             self.assertEqual({row['table'] for row in c.execute('PRAGMA foreign_key_list(meeting_participants)')},{'meetings','accounts'})
 
+    def test_signup_requires_full_latin_email_and_suggests_typos(self):
+        bad={'нұрайлым@mail.kz':'латын','nura ylym@mail.kz':'бос орын','nura@gmail':'толық емес','nura..o@gmail.com':'екі нүкте',
+             'nura@gmail.con':'nura@gmail.com','nura@gmial.com':'nura@gmail.com','nura@mail.r':'nura@mail.ru','@gmail.com':'атыңызды','.nura@gmail.com':'дұрыс емес'}
+        for i,(email,part) in enumerate(bad.items()):
+            with self.subTest(email=email):
+                status,body=self.register(f'bad-signup-{i}',email)
+                self.assertEqual(status,400); self.assertIn(part,body['error'])
+        for i,email in enumerate(('nurailym.oraz@gmail.com','student_24@mail.ru','a.b-c@astanait.edu.kz')):
+            with self.subTest(email=email):
+                self.assertEqual(self.register(f'good-signup-{i}',email)[0],201)
+        self.assertEqual(self.login_teacher()[0],200)
+
     def test_teacher_can_schedule_start_and_cancel_meetings(self):
         self.assertEqual(self.login_teacher()[0],200)
         later=time.time()+3*3600

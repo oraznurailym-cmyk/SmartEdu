@@ -11,3 +11,5 @@ dialog .lang-switch{float:right;margin:2px 34px 0 0}
 .meeting.planned{border-left:4px solid #f0b429}.meeting.live{border-left:4px solid #2fb37f}.meeting.done{opacity:.92}
 .when{font-weight:600;color:#2f5be7;margin-bottom:8px}
 .voice-row{display:flex;align-items:center;gap:8px;margin:6px 0}.voice-row input{width:auto}
+
+.email-hint{margin:-6px 0 8px;min-height:0}.email-hint.bad{color:#c0392b}.email-hint .link{color:#2f5be7;font-weight:600;padding:0 0 0 4px;background:none;border:0}
